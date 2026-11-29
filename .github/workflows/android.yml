@@ -4,10 +4,16 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag
+        required: true
+        default: '1.0.0'
+        type: string
 
 permissions:
-  contents: write 
-  
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,11 +50,17 @@ jobs:
           if-no-files-found: error
 
       - name: Publish APK to GitHub Releases
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          TAG="$GITHUB_REF_NAME"
+          if [ -n "$RELEASE_TAG" ]; then
+            TAG="$RELEASE_TAG"
+          else
+            TAG="$GITHUB_REF_NAME"
+          fi
+
           APK="app/build/outputs/apk/debug/app-debug.apk"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
