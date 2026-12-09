@@ -30,3 +30,9 @@
 - The requested `VCardParserTest.java` and `VCardWriterTest.java` remain absent, and no tests were added or run, per the runtime policy.
 
 Validation: `git diff --check` passed. No Gradle/build command was run.
+
+## Round 2 fix
+
+- The writer's `VERSION` filter now passes null properties through to the existing null-safe property writer, preserving safe export of cards with null entries.
+
+Validation: `git diff --check` passed. No tests or build were run, per runtime policy.

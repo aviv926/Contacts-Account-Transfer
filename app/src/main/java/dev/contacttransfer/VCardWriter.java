@@ -18,7 +18,7 @@ public final class VCardWriter {
             writeLine(output, "BEGIN:VCARD");
             writeLine(output, "VERSION:" + version.text);
             if (card != null) for (VCardModel.Property property : card.properties) {
-                if (!property.name.equals("VERSION")) writeProperty(output, property, version);
+                if (property == null || !property.name.equals("VERSION")) writeProperty(output, property, version);
             }
             writeLine(output, "END:VCARD");
         }
