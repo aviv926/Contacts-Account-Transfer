@@ -115,7 +115,28 @@ public final class VCardParser {
         String decoded = decodeText(raw, encoding, charset, version);
         List<String> components = splitStructured(content.name, raw, encoding, charset, version);
         if (photo != null) decoded = null;
-        return new VCardModel.Property(content.group, content.name, content.parameters, decoded, components, photo);
+        List<String> listValues = content.name.equalsIgnoreCase("CATEGORIES")
+                ? splitTextList(raw, encoding, charset, version) : null;
+        return new VCardModel.Property(content.group, content.name, content.parameters, decoded, components, listValues, photo);
+    }
+
+    private static List<String> splitTextList(String raw, String encoding, Charset charset, VCardModel.Version version) {
+        String value = ("QUOTED-PRINTABLE".equals(encoding) || "QP".equals(encoding))
+                ? new String(decodeQuotedPrintable(raw), charset) : raw;
+        List<String> result = new ArrayList<>();
+        StringBuilder part = new StringBuilder();
+        boolean escaped = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (version != VCardModel.Version.V2_1 && c == '\\' && !escaped) {
+                part.append(c); escaped = true; continue;
+            }
+            if (c == ',' && !escaped) { result.add(unescape(part.toString(), version)); part.setLength(0); }
+            else part.append(c);
+            if (escaped) escaped = false;
+        }
+        result.add(unescape(part.toString(), version));
+        return result;
     }
 
     private static Charset safeCharset(String name) {

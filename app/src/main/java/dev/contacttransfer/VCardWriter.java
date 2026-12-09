@@ -30,7 +30,11 @@ public final class VCardWriter {
         StringBuilder line = new StringBuilder();
         if (property.group != null && !property.group.isEmpty()) line.append(property.group).append('.');
         line.append(property.name);
+        boolean hadType = false;
+        boolean hadPref = property.parameters.containsKey("PREF");
         for (Map.Entry<String, List<String>> entry : property.parameters.entrySet()) {
+            if (entry.getKey().equals("TYPE")) hadType = true;
+            if (version == VCardModel.Version.V3_0 && entry.getKey().equals("PREF")) continue;
             if (version == VCardModel.Version.V4_0 && property.name.equals("PHOTO")
                     && entry.getKey().equals("ENCODING")) continue;
             if (entry.getValue().isEmpty()) continue;
@@ -39,6 +43,10 @@ public final class VCardWriter {
                 if (i > 0) line.append(',');
                 line.append(encodeParameter(entry.getValue().get(i), version));
             }
+        }
+        if (version == VCardModel.Version.V3_0 && hadPref) {
+            if (!hadType) line.append(";TYPE=PREF");
+            else line.append(",PREF");
         }
         if (property.name.equals("PHOTO") && property.binaryValue != null) {
             byte[] bytes = property.binaryValue;
@@ -60,6 +68,14 @@ public final class VCardWriter {
     }
 
     private static String encodeValue(VCardModel.Property property, VCardModel.Version version) {
+        if (property.name.equals("CATEGORIES") && !property.listValues.isEmpty()) {
+            StringBuilder value = new StringBuilder();
+            for (int i = 0; i < property.listValues.size(); i++) {
+                if (i > 0) value.append(',');
+                value.append(escapeText(property.listValues.get(i), version));
+            }
+            return value.toString();
+        }
         if (!property.components.isEmpty()) {
             StringBuilder value = new StringBuilder();
             for (int i = 0; i < property.components.size(); i++) {

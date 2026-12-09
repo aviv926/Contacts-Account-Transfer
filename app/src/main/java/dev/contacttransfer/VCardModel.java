@@ -45,11 +45,17 @@ public final class VCardModel {
         public final String value;
         /** Decoded components split at unescaped structural semicolons. */
         public final List<String> components;
+        /** Decoded members of vCard text-list properties such as CATEGORIES. */
+        public final List<String> listValues;
         /** Exact decoded bytes for a binary PHOTO, otherwise null. */
         public final byte[] binaryValue;
 
         public Property(String group, String name, Map<String, List<String>> parameters,
                         String value, List<String> components, byte[] binaryValue) {
+            this(group, name, parameters, value, components, null, binaryValue);
+        }
+        public Property(String group, String name, Map<String, List<String>> parameters,
+                        String value, List<String> components, List<String> listValues, byte[] binaryValue) {
             this.group = group;
             this.name = name == null ? "" : name.toUpperCase(java.util.Locale.ROOT);
             LinkedHashMap<String, List<String>> copy = new LinkedHashMap<>();
@@ -59,6 +65,7 @@ public final class VCardModel {
             this.parameters = Collections.unmodifiableMap(copy);
             this.value = value;
             this.components = immutable(components);
+            this.listValues = immutable(listValues);
             this.binaryValue = binaryValue == null ? null : binaryValue.clone();
         }
         public List<String> parameterValues(String name) {
