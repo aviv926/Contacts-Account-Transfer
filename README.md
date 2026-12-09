@@ -12,6 +12,8 @@ A small Android app for copying or moving raw contacts between accounts visible 
 
 Move asks for confirmation. Each selected contact is copied in a single Contacts Provider batch; for a move, deleting the source is part of that same batch. If that contact's copy fails, its source remains. Contacts in the same account as the destination are skipped.
 
+To delete records, select the visible contacts and choose **Delete selected**. To delete all contacts in one account, choose that account in **Show contacts from**, choose **Select All**, then choose **Delete selected**. This deletes contact records only; it does not remove the account's credentials or configuration, or delete the account itself.
+
 The app operates locally through Android's Contacts Provider and does not request Internet access. Data fields and photos are copied when exposed by the provider. Account-specific group memberships are skipped because their group references belong to the source account.
 
 ## Build
