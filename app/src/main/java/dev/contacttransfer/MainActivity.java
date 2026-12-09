@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     private Button selectAllButton;
     private Button copyButton;
     private Button moveButton;
+    private Button deleteButton;
     private ProgressBar progressBar;
     private AccountKey activeSourceFilter;
     private boolean sourceFilterInitialized;
@@ -192,10 +193,13 @@ public class MainActivity extends Activity {
         actions.setOrientation(LinearLayout.HORIZONTAL);
         copyButton = button("Copy selected");
         moveButton = button("Move selected");
+        deleteButton = button("Delete selected");
         copyButton.setOnClickListener(view -> transferSelected(false));
         moveButton.setOnClickListener(view -> confirmMove());
-        actions.addView(copyButton, weighted());
-        actions.addView(moveButton, weighted());
+        deleteButton.setOnClickListener(view -> confirmDelete());
+        actions.addView(copyButton, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        actions.addView(moveButton, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        actions.addView(deleteButton, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         root.addView(actions, matchWrap());
 
         refreshButton.setOnClickListener(view -> reloadContacts());
@@ -490,6 +494,57 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private void confirmDelete() {
+        List<ContactDeletionSupport.ContactRef> snapshot = deletionSnapshot();
+        if (snapshot.isEmpty()) return;
+        ContactDeletionSupport.ConfirmationSummary summary =
+                ContactDeletionSupport.confirmationSummary(snapshot);
+        new AlertDialog.Builder(this)
+                .setTitle("Delete contacts?")
+                .setMessage(summary.format() + "? Synced contacts may be deleted from the account and other devices when changes sync.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> deleteSnapshot(snapshot))
+                .show();
+    }
+
+    private List<ContactDeletionSupport.ContactRef> deletionSnapshot() {
+        List<ContactDeletionSupport.ContactRef> visible = new ArrayList<>();
+        for (ContactItem item : contacts) {
+            visible.add(new ContactDeletionSupport.ContactRef(item.id, item.account.displayLabel()));
+        }
+        return ContactDeletionSupport.snapshot(visible, new HashSet<>(selectedIds));
+    }
+
+    private void deleteSnapshot(List<ContactDeletionSupport.ContactRef> snapshot) {
+        if (snapshot.isEmpty()) return;
+        setBusy(true, "Deleting " + snapshot.size() + " contact(s)…");
+        worker.execute(() -> {
+            ContactDeletionSupport.Result result = new ContactDeletionSupport.Result();
+            for (ContactDeletionSupport.ContactRef contact : snapshot) {
+                try {
+                    ArrayList<ContentProviderOperation> operations = new ArrayList<>();
+                    operations.add(ContentProviderOperation.newDelete(ContactsContract.RawContacts.CONTENT_URI)
+                            .withSelection(ContactsContract.RawContacts._ID + "=?",
+                                    new String[]{String.valueOf(contact.rawContactId)})
+                            .build());
+                    getContentResolver().applyBatch(ContactsContract.AUTHORITY, operations);
+                    result.record(contact, true, null);
+                } catch (Exception e) {
+                    result.record(contact, false, errorMessage(e));
+                }
+            }
+            String status = result.formatStatus();
+            runOnUiThread(() -> {
+                selectedIds.clear();
+                setBusy(false, status);
+                reloadContacts();
+                if (result.failureCount() > 0) {
+                    Toast.makeText(this, "Some contacts could not be deleted.", Toast.LENGTH_LONG).show();
+                }
+            });
+        });
+    }
+
     private void transferSelected(boolean move) {
         List<ContactItem> selected = selectedContacts();
         AccountOption destination = selectedAccount();
@@ -632,6 +687,7 @@ public class MainActivity extends Activity {
         selectAllButton.setEnabled(!busy && !contacts.isEmpty());
         copyButton.setEnabled(!busy && !selectedIds.isEmpty() && selectedAccount() != null);
         moveButton.setEnabled(!busy && !selectedIds.isEmpty() && selectedAccount() != null);
+        deleteButton.setEnabled(!busy && !selectedIds.isEmpty() && hasContactsPermission());
         sourceSpinner.setEnabled(!busy && sourceSpinner.getAdapter() != null
                 && sourceSpinner.getAdapter().getCount() > 1);
         destinationSpinner.setEnabled(!busy && !accounts.isEmpty());
@@ -649,6 +705,7 @@ public class MainActivity extends Activity {
         selectAllButton.setEnabled(!busy && !contacts.isEmpty());
         copyButton.setEnabled(!busy && !selectedIds.isEmpty() && selectedAccount() != null);
         moveButton.setEnabled(!busy && !selectedIds.isEmpty() && selectedAccount() != null);
+        deleteButton.setEnabled(!busy && !selectedIds.isEmpty() && hasContactsPermission());
         sourceSpinner.setEnabled(!busy && sourceSpinner.getAdapter() != null
                 && sourceSpinner.getAdapter().getCount() > 1);
         destinationSpinner.setEnabled(!busy && !accounts.isEmpty());
