@@ -83,6 +83,7 @@ public final class VCardParser {
             ContentLine parsed = parseHead(line);
             if (parsed.name.equalsIgnoreCase("VERSION")) {
                 version = VCardModel.Version.fromText(parsed.value.trim());
+                if (version == null) throw new IllegalArgumentException("This contact uses an unsupported vCard version.");
                 break;
             }
         }
@@ -175,9 +176,11 @@ public final class VCardParser {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c == '=' && i + 2 < value.length()) {
+            if (c == '=') {
+                if (i + 2 >= value.length()) throw new IllegalArgumentException("A contact contains malformed quoted-printable data.");
                 int high = Character.digit(value.charAt(i + 1), 16), low = Character.digit(value.charAt(i + 2), 16);
-                if (high >= 0 && low >= 0) { out.write((high << 4) | low); i += 2; continue; }
+                if (high < 0 || low < 0) throw new IllegalArgumentException("A contact contains malformed quoted-printable data.");
+                out.write((high << 4) | low); i += 2; continue;
             }
             byte[] bytes = String.valueOf(c).getBytes(StandardCharsets.UTF_8);
             out.write(bytes, 0, bytes.length);

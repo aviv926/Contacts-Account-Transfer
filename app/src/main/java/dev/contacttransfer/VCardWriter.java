@@ -17,7 +17,9 @@ public final class VCardWriter {
         for (VCardModel.Card card : cards) {
             writeLine(output, "BEGIN:VCARD");
             writeLine(output, "VERSION:" + version.text);
-            if (card != null) for (VCardModel.Property property : card.properties) writeProperty(output, property, version);
+            if (card != null) for (VCardModel.Property property : card.properties) {
+                if (!property.name.equals("VERSION")) writeProperty(output, property, version);
+            }
             writeLine(output, "END:VCARD");
         }
     }
@@ -83,7 +85,9 @@ public final class VCardWriter {
         return out.toString();
     }
 
-    private static String encodeParameter(String value, VCardModel.Version version) {
+    private static String encodeParameter(String value, VCardModel.Version version) throws IOException {
+        if (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0)
+            throw new IOException("vCard parameter values cannot contain line breaks.");
         if (version == VCardModel.Version.V4_0) {
             StringBuilder out = new StringBuilder();
             for (int i = 0; i < value.length(); i++) {

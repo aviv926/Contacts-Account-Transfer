@@ -16,8 +16,9 @@ public final class VCardModel {
         Version(String text) { this.text = text; }
         public static Version fromText(String text) {
             if ("4.0".equals(text)) return V4_0;
+            if ("3.0".equals(text)) return V3_0;
             if ("2.1".equals(text)) return V2_1;
-            return V3_0;
+            return null;
         }
     }
 

@@ -17,6 +17,16 @@
 ## Review notes and limits
 
 - Parse error card indexes are 1-based and count encountered card starts/ends, including malformed cards.
-- Versionless cards default to vCard 3.0. Unknown version strings currently use the same 3.0 fallback.
+- Versionless cards default to vCard 3.0. Unsupported declared versions are reported as malformed cards.
 - The parser focuses on the requested 2.1 quoted-printable/charset compatibility; it does not attempt to reinterpret arbitrary non-UTF-8 file byte streams beyond property-level quoted-printable decoding.
 - The model retains property/parameter syntax for the mapper to select Android-supported fields; it does not persist a VCF sidecar.
+
+## Round 1 fixes
+
+- The writer now omits parsed `VERSION` properties and emits only the selected output version.
+- Parameter values containing CR or LF are rejected before serialization, preventing injected content lines.
+- Unsupported declared version strings now produce a per-card parse error instead of being treated as vCard 3.0.
+- Invalid or incomplete quoted-printable `=` escapes now produce a per-card parse error.
+- The requested `VCardParserTest.java` and `VCardWriterTest.java` remain absent, and no tests were added or run, per the runtime policy.
+
+Validation: `git diff --check` passed. No Gradle/build command was run.
