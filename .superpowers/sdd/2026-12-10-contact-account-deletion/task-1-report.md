@@ -18,3 +18,9 @@
 ## Self-review and concerns
 
 No implementation issue found in the source review. Provider behavior and UI behavior could not be exercised because the Android build tooling is unavailable. The final status reports aggregate successes/failures and the first error; individual outcomes remain recorded internally by raw-contact ID for this operation.
+
+## Reviewer fix round 1
+
+- Changed deletion success handling to inspect the single `ContentProviderResult` returned by `applyBatch`. The operation is recorded as successful only when exactly one result is returned and its `count` is non-null and greater than zero. Zero or unknown affected rows now become a per-contact failure, with later deletions still attempted.
+- Verification: `git diff --check` passed. Tests were not added or run per the higher-priority workspace instruction. Gradle remains unavailable, so no build was run.
+- Self-review: the existing per-contact exception handler also records the zero/unknown-row condition as failure and continues through the immutable snapshot.

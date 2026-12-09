@@ -527,7 +527,12 @@ public class MainActivity extends Activity {
                             .withSelection(ContactsContract.RawContacts._ID + "=?",
                                     new String[]{String.valueOf(contact.rawContactId)})
                             .build());
-                    getContentResolver().applyBatch(ContactsContract.AUTHORITY, operations);
+                    ContentProviderResult[] deleteResults = getContentResolver()
+                            .applyBatch(ContactsContract.AUTHORITY, operations);
+                    if (deleteResults.length != 1 || deleteResults[0].count == null
+                            || deleteResults[0].count <= 0) {
+                        throw new IllegalStateException("The contacts provider did not delete this contact");
+                    }
                     result.record(contact, true, null);
                 } catch (Exception e) {
                     result.record(contact, false, errorMessage(e));
