@@ -269,8 +269,11 @@ public class MainActivity extends Activity {
 
     private boolean hasContactsPermission() {
         return checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-                && checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED
-                && checkSelfPermission(Manifest.permission.GET_ACCOUNTS) == PackageManager.PERMISSION_GRANTED;
+                && checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean hasAccountEnumerationPermission() {
+        return checkSelfPermission(Manifest.permission.GET_ACCOUNTS) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void requestContactsPermission() {
@@ -402,13 +405,18 @@ public class MainActivity extends Activity {
         setBusy(true, "Exporting " + selected.size() + " contact(s)…");
         worker.execute(() -> {
             int failed = 0;
+            int photoErrors = 0;
             String firstError = null;
             List<VCardModel.Card> cards = new ArrayList<>();
             Map<Long, String> groups = readAllGroupNames();
             for (VCardWorkflowSupport.ContactRef ref : selected) {
                 try {
                     List<VCardModel.DataRow> rows = readExportRows(ref.rawContactId);
-                    byte[] photo = options.includePhotos ? readFullSizePhoto(ref.rawContactId) : null;
+                    byte[] photo = null;
+                    if (options.includePhotos) {
+                        try { photo = readFullSizePhoto(ref.rawContactId); }
+                        catch (Exception photoError) { photoErrors++; }
+                    }
                     cards.add(ContactVCardMapper.fromDataRows(rows, groups, photo));
                 } catch (Exception e) { failed++; if (firstError == null) firstError = errorMessage(e); }
             }
@@ -418,9 +426,11 @@ public class MainActivity extends Activity {
                 if (output == null) throw new IllegalStateException("Could not open the selected file for writing.");
                 new VCardWriter().write(cards, output, options.version);
             } catch (Exception e) { exportFailures++; if (exportError == null) exportError = errorMessage(e); }
-            final int done = cards.size(); final int errors = exportFailures; final String error = exportError;
+            final int done = cards.size(); final int errors = exportFailures;
+            final int photoErrorCount = photoErrors; final String error = exportError;
             String message = "Exported " + done + (done == 1 ? " contact" : " contacts")
-                    + (errors == 0 ? "." : "; " + errors + " failed" + (error == null ? "." : ": " + error));
+                    + (errors == 0 ? "" : "; " + errors + " failed" + (error == null ? "" : ": " + error))
+                    + (photoErrorCount == 0 ? "." : "; " + photoErrorCount + " photo read error(s).");
             runOnUiThread(() -> { setBusy(false, message); reloadContacts(); });
         });
     }
@@ -628,14 +638,20 @@ public class MainActivity extends Activity {
             if (!withContacts.containsKey(item.account)) withContacts.put(item.account, new AccountOption(item.account));
         }
         List<VCardWorkflowSupport.AccountRef> configured = new ArrayList<>();
-        Set<String> contactSyncTypes = new HashSet<>();
-        for (SyncAdapterType adapter : ContentResolver.getSyncAdapterTypes()) {
-            if (ContactsContract.AUTHORITY.equals(adapter.authority)) contactSyncTypes.add(adapter.accountType);
-        }
-        for (String type : contactSyncTypes) {
-            for (Account account : AccountManager.get(this).getAccountsByType(type)) {
-                AccountKey key = new AccountKey(account.name, account.type, null);
-                configured.add(new VCardWorkflowSupport.AccountRef(accountToken(key), key.displayLabel()));
+        if (hasAccountEnumerationPermission()) {
+            try {
+                Set<String> contactSyncTypes = new HashSet<>();
+                for (SyncAdapterType adapter : ContentResolver.getSyncAdapterTypes()) {
+                    if (ContactsContract.AUTHORITY.equals(adapter.authority)) contactSyncTypes.add(adapter.accountType);
+                }
+                for (String type : contactSyncTypes) {
+                    for (Account account : AccountManager.get(this).getAccountsByType(type)) {
+                        AccountKey key = new AccountKey(account.name, account.type, null);
+                        configured.add(new VCardWorkflowSupport.AccountRef(accountToken(key), key.displayLabel()));
+                    }
+                }
+            } catch (Exception ignored) {
+                // Account listing is optional; contacts already present remain usable destinations.
             }
         }
         AccountKey localKey = localAccountKey();
