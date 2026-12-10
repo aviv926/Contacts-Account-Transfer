@@ -7,7 +7,7 @@ A small Android app for copying or moving raw contacts between accounts visible 
 1. Install and open the app on the device.
 2. Grant read and write access to contacts.
 3. Choose a source in **Show contacts from** to filter the list to one account, or leave **All accounts** selected.
-4. Choose a destination account. Accounts are listed when they already contain at least one contact.
+4. Choose a destination account. Import destinations include configured contact accounts (even when empty) and the local device account when Android makes it available; existing accounts are also listed.
 5. Select the visible contacts and choose **Copy selected** or **Move selected**. **Select all** applies only to the current source filter.
 
 Move asks for confirmation. Each selected contact is copied in a single Contacts Provider batch; for a move, deleting the source is part of that same batch. If that contact's copy fails, its source remains. Contacts in the same account as the destination are skipped.
@@ -15,6 +15,18 @@ Move asks for confirmation. Each selected contact is copied in a single Contacts
 To delete records, select the visible contacts and choose **Delete selected**. To delete all contacts in one account, choose that account in **Show contacts from**, choose **Select All**, then choose **Delete selected**. This deletes contact records only; it does not remove the account's credentials or configuration, or delete the account itself.
 
 The app operates locally through Android's Contacts Provider and does not request Internet access. Data fields and photos are copied when exposed by the provider. Account-specific group memberships are skipped because their group references belong to the source account.
+
+## VCF import and export
+
+Use **Export .vcf** or **Import .vcf** for portable contact files. Export defaults to vCard 3.0 and also offers vCard 4.0. vCard 2.1 is accepted for import where practical, but is not an export format.
+
+The **Show contacts from** filter controls export scope: **All accounts** exports every listed raw-contact record, while a specific account exports only that account's records. Export does not use the contact checkboxes; checkboxes remain for **Copy selected**, **Move selected**, and **Delete selected**. If one person has records in multiple accounts, an all-accounts export can therefore contain multiple cards.
+
+**Include contact photos** is enabled by default. Enabled exports read the source provider's full-size display-photo bytes and embed them without recompression; the `DATA15` thumbnail is not used. The destination Contacts Provider may downsize an imported photo to its own maximum dimensions. Turn the option off to omit photos and reduce the file size.
+
+Import reads multiple cards and writes each card to the selected destination account. Destination choices can include configured accounts with no existing contacts, existing accounts, and the local device account when available. Imported data is limited to fields Android's Contacts Provider can represent: names, phone numbers, email addresses, postal addresses, organization/title/role where representable, notes, birthdays and anniversaries, nicknames, websites, relationships, instant-messaging or SIP addresses when their type maps to an Android kind, photos, and group categories when matching groups exist in the destination account. Standard types, preferred values, and custom labels (including grouped `X-ABLabel`) are mapped to Android row types and labels where possible. Postal `ADR` is supported; geographic `GEO` coordinates are not.
+
+VCF carries contact data, not Android account ownership, sync identity, or provider-only metadata. Properties and parameters with no Android contact-data mapping are ignored and are not preserved in a sidecar. Another phone's Contacts app may also omit or change fields it does not support. A destination provider may downsize an imported photo; if writing the photo fails, the contact is kept and the import summary reports the photo error.
 
 ## Build
 
