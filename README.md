@@ -18,7 +18,7 @@ The app operates locally through Android's Contacts Provider and does not reques
 
 ## VCF import and export
 
-Use **Export .vcf** or **Import .vcf** for portable contact files. Export defaults to vCard 3.0 and also offers vCard 4.0. vCard 2.1 is accepted for import where practical, but is not an export format.
+Use **Export .vcf** or **Import .vcf** for portable contact files. vCard 3.0 and 4.0 are accepted for import and export; export defaults to 3.0. Legacy vCard 2.1 is also accepted for import where practical, but is not an export format.
 
 The **Show contacts from** filter controls export scope: **All accounts** exports every listed raw-contact record, while a specific account exports only that account's records. Export does not use the contact checkboxes; checkboxes remain for **Copy selected**, **Move selected**, and **Delete selected**. If one person has records in multiple accounts, an all-accounts export can therefore contain multiple cards.
 

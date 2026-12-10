@@ -14,8 +14,11 @@ import java.util.Map;
 public final class VCardParser {
     public VCardModel.ParseResult parse(byte[] input) throws IOException {
         if (input == null) throw new IOException("No vCard input was provided.");
-        String text = new String(input, StandardCharsets.UTF_8);
-        if (!text.isEmpty() && text.charAt(0) == '\uFEFF') text = text.substring(1);
+        // Map each input octet to one char until a property's declared charset is known.
+        // Content-line separators and syntax are ASCII, so this keeps UTF-8 and legacy
+        // single-byte values intact while still letting the parser inspect the headers.
+        String text = new String(input, StandardCharsets.ISO_8859_1);
+        if (text.startsWith("\u00EF\u00BB\u00BF")) text = text.substring(3);
         List<String> lines = unfold(text);
         List<VCardModel.Card> cards = new ArrayList<>();
         List<VCardModel.ParseError> errors = new ArrayList<>();
@@ -121,8 +124,7 @@ public final class VCardParser {
     }
 
     private static List<String> splitTextList(String raw, String encoding, Charset charset, VCardModel.Version version) {
-        String value = ("QUOTED-PRINTABLE".equals(encoding) || "QP".equals(encoding))
-                ? new String(decodeQuotedPrintable(raw), charset) : raw;
+        String value = new String(decodeValueBytes(raw, encoding), charset);
         List<String> result = new ArrayList<>();
         StringBuilder part = new StringBuilder();
         boolean escaped = false;
@@ -145,19 +147,17 @@ public final class VCardParser {
     }
 
     private static String decodeText(String raw, String encoding, Charset charset, VCardModel.Version version) {
-        byte[] bytes;
-        if ("QUOTED-PRINTABLE".equals(encoding) || "QP".equals(encoding)) bytes = decodeQuotedPrintable(raw);
-        else bytes = raw.getBytes(StandardCharsets.UTF_8);
-        String value = new String(bytes, charset);
-        return unescape(value, version);
+        return unescape(new String(decodeValueBytes(raw, encoding), charset), version);
+    }
+
+    private static byte[] decodeValueBytes(String raw, String encoding) {
+        if ("QUOTED-PRINTABLE".equals(encoding) || "QP".equals(encoding)) return decodeQuotedPrintable(raw);
+        return raw.getBytes(StandardCharsets.ISO_8859_1);
     }
 
     private static List<String> splitStructured(String name, String raw, String encoding, Charset charset, VCardModel.Version version) {
         if (!isStructuredName(name)) return new ArrayList<>();
-        String value;
-        if ("QUOTED-PRINTABLE".equals(encoding) || "QP".equals(encoding))
-            value = new String(decodeQuotedPrintable(raw), charset);
-        else value = raw;
+        String value = new String(decodeValueBytes(raw, encoding), charset);
         List<String> fields = new ArrayList<>();
         StringBuilder part = new StringBuilder();
         boolean escaped = false;
@@ -203,8 +203,7 @@ public final class VCardParser {
                 if (high < 0 || low < 0) throw new IllegalArgumentException("A contact contains malformed quoted-printable data.");
                 out.write((high << 4) | low); i += 2; continue;
             }
-            byte[] bytes = String.valueOf(c).getBytes(StandardCharsets.UTF_8);
-            out.write(bytes, 0, bytes.length);
+            out.write((byte) c);
         }
         return out.toByteArray();
     }

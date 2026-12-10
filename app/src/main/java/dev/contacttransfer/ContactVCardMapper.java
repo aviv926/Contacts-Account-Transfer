@@ -56,6 +56,7 @@ public final class ContactVCardMapper {
             }
             if (n.equals("ORG")) { List<String> c=p.components; row(rows,ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE, ContactsContract.CommonDataKinds.Organization.COMPANY,at(c,0),ContactsContract.CommonDataKinds.Organization.DEPARTMENT,at(c,1)); continue; }
             if (n.equals("TITLE")) { add(rows,ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,ContactsContract.CommonDataKinds.Organization.TITLE,p.value); continue; }
+            if (n.equals("ROLE")) { add(rows,ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,ContactsContract.CommonDataKinds.Organization.JOB_DESCRIPTION,p.value); continue; }
             if (n.equals("NOTE")) { add(rows,ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE,ContactsContract.CommonDataKinds.Note.NOTE,p.value); continue; }
             if (n.equals("BDAY") || n.equals("ANNIVERSARY")) { add(rows,ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE,ContactsContract.CommonDataKinds.Event.START_DATE,p.value,ContactsContract.CommonDataKinds.Event.TYPE,n.equals("BDAY")?ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY:ContactsContract.CommonDataKinds.Event.TYPE_ANNIVERSARY); continue; }
             if (n.equals("NICKNAME")) { add(rows,ContactsContract.CommonDataKinds.Nickname.CONTENT_ITEM_TYPE,ContactsContract.CommonDataKinds.Nickname.NAME,p.value,ContactsContract.CommonDataKinds.Nickname.TYPE,ContactsContract.CommonDataKinds.Nickname.TYPE_DEFAULT); continue; }
@@ -71,6 +72,10 @@ public final class ContactVCardMapper {
     }
 
     public static VCardModel.Card fromDataRows(List<VCardModel.DataRow> rows, Map<Long,String> sourceGroupNames, byte[] fullSizePhoto) {
+        return fromDataRows(rows, sourceGroupNames, fullSizePhoto, null);
+    }
+
+    public static VCardModel.Card fromDataRows(List<VCardModel.DataRow> rows, Map<Long,String> sourceGroupNames, byte[] fullSizePhoto, String photoMediaType) {
         List<VCardModel.Property> out=new ArrayList<>();
         int groupIndex=0;
         for(VCardModel.DataRow r:rows) {
@@ -84,18 +89,39 @@ public final class ContactVCardMapper {
             else if(eq(m,ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE)) {
                 List<String> c=Arrays.asList(n(s(v,ContactsContract.CommonDataKinds.StructuredPostal.POBOX)),n(s(v,ContactsContract.CommonDataKinds.StructuredPostal.NEIGHBORHOOD)),n(s(v,ContactsContract.CommonDataKinds.StructuredPostal.STREET)),n(s(v,ContactsContract.CommonDataKinds.StructuredPostal.CITY)),n(s(v,ContactsContract.CommonDataKinds.StructuredPostal.REGION)),n(s(v,ContactsContract.CommonDataKinds.StructuredPostal.POSTCODE)),n(s(v,ContactsContract.CommonDataKinds.StructuredPostal.COUNTRY)));
                 groupIndex=emitTyped(out,"ADR",v,ContactsContract.CommonDataKinds.StructuredPostal.FORMATTED_ADDRESS,ContactsContract.CommonDataKinds.StructuredPostal.TYPE,ContactsContract.CommonDataKinds.StructuredPostal.LABEL,postalName(),c,groupIndex);
-            } else if(eq(m,ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE)) { String co=s(v,ContactsContract.CommonDataKinds.Organization.COMPANY), dep=s(v,ContactsContract.CommonDataKinds.Organization.DEPARTMENT), title=s(v,ContactsContract.CommonDataKinds.Organization.TITLE); if(any(co,dep)) out.add(struct("ORG",Arrays.asList(n(co),n(dep)))); if(title!=null)prop(out,"TITLE",title); }
+            } else if(eq(m,ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE)) { String co=s(v,ContactsContract.CommonDataKinds.Organization.COMPANY), dep=s(v,ContactsContract.CommonDataKinds.Organization.DEPARTMENT), title=s(v,ContactsContract.CommonDataKinds.Organization.TITLE), role=s(v,ContactsContract.CommonDataKinds.Organization.JOB_DESCRIPTION); if(any(co,dep)) out.add(struct("ORG",Arrays.asList(n(co),n(dep)))); if(title!=null)prop(out,"TITLE",title); if(role!=null)prop(out,"ROLE",role); }
             else if(eq(m,ContactsContract.CommonDataKinds.Note.CONTENT_ITEM_TYPE)) prop(out,"NOTE",s(v,ContactsContract.CommonDataKinds.Note.NOTE));
             else if(eq(m,ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE)) { String date=s(v,ContactsContract.CommonDataKinds.Event.START_DATE); Object t=v.get(ContactsContract.CommonDataKinds.Event.TYPE); if(date!=null) prop(out,number(t)==ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY?"BDAY":"ANNIVERSARY",date); }
             else if(eq(m,ContactsContract.CommonDataKinds.Nickname.CONTENT_ITEM_TYPE)) prop(out,"NICKNAME",s(v,ContactsContract.CommonDataKinds.Nickname.NAME));
-            else if(eq(m,ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE)) groupIndex=emitTyped(out,"URL",v,ContactsContract.CommonDataKinds.Website.URL,ContactsContract.CommonDataKinds.Website.TYPE,ContactsContract.CommonDataKinds.Website.LABEL,null,null,groupIndex);
+            else if(eq(m,ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE)) groupIndex=emitTyped(out,"URL",v,ContactsContract.CommonDataKinds.Website.URL,ContactsContract.CommonDataKinds.Website.TYPE,ContactsContract.CommonDataKinds.Website.LABEL,websiteName(),null,groupIndex);
             else if(eq(m,ContactsContract.CommonDataKinds.Relation.CONTENT_ITEM_TYPE)) groupIndex=emitTyped(out,"RELATED",v,ContactsContract.CommonDataKinds.Relation.NAME,ContactsContract.CommonDataKinds.Relation.TYPE,ContactsContract.CommonDataKinds.Relation.LABEL,relationName(),null,groupIndex);
             else if(eq(m,ContactsContract.CommonDataKinds.Im.CONTENT_ITEM_TYPE)) { String value=s(v,ContactsContract.CommonDataKinds.Im.DATA); if(value!=null) { String protocol=s(v,ContactsContract.CommonDataKinds.Im.PROTOCOL); prop(out,"IMPP",protocol!=null&&protocol.equals(String.valueOf(ContactsContract.CommonDataKinds.Im.PROTOCOL_JABBER))?"xmpp:"+value:value); } }
             else if(eq(m,ContactsContract.CommonDataKinds.SipAddress.CONTENT_ITEM_TYPE)) { String value=s(v,ContactsContract.CommonDataKinds.SipAddress.SIP_ADDRESS); if(value!=null)prop(out,"IMPP","sip:"+value); }
             else if(eq(m,ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE)) { Object id=v.get(ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID); if(id instanceof Number && sourceGroupNames!=null) { String name=sourceGroupNames.get(((Number)id).longValue()); if(name!=null) prop(out,"CATEGORIES",name); } }
         }
-        if(fullSizePhoto!=null&&fullSizePhoto.length>0) out.add(new VCardModel.Property(null,"PHOTO",Collections.<String,List<String>>emptyMap(),null,Collections.<String>emptyList(),fullSizePhoto));
+        if(fullSizePhoto!=null&&fullSizePhoto.length>0) {
+            String mediaType = normalizeImageMediaType(photoMediaType);
+            if (mediaType == null) mediaType = detectPhotoMediaType(fullSizePhoto);
+            Map<String,List<String>> params = new LinkedHashMap<>();
+            if (mediaType != null) params.put("MEDIATYPE", Collections.singletonList(mediaType));
+            out.add(new VCardModel.Property(null,"PHOTO",params,null,Collections.<String>emptyList(),fullSizePhoto));
+        }
         return new VCardModel.Card(VCardModel.Version.V3_0,out);
+    }
+
+    private static String normalizeImageMediaType(String mediaType) {
+        if (mediaType == null) return null;
+        String normalized = mediaType.trim().toLowerCase(Locale.ROOT);
+        return normalized.startsWith("image/") ? normalized : null;
+    }
+
+    private static String detectPhotoMediaType(byte[] bytes) {
+        if (bytes.length >= 8 && (bytes[0] & 0xff) == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G') return "image/png";
+        if (bytes.length >= 3 && (bytes[0] & 0xff) == 0xff && (bytes[1] & 0xff) == 0xd8 && (bytes[2] & 0xff) == 0xff) return "image/jpeg";
+        if (bytes.length >= 6 && bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F') return "image/gif";
+        if (bytes.length >= 12 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F' && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P') return "image/webp";
+        if (bytes.length >= 2 && bytes[0] == 'B' && bytes[1] == 'M') return "image/bmp";
+        return null;
     }
 
     private static void mapImpp(List<VCardModel.DataRow> rows,VCardModel.Property p) {
@@ -124,6 +150,7 @@ public final class ContactVCardMapper {
     private static String[] phoneName(){String[] a=new String[21];a[ContactsContract.CommonDataKinds.Phone.TYPE_HOME]="home";a[ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE]="cell";a[ContactsContract.CommonDataKinds.Phone.TYPE_WORK]="work";a[ContactsContract.CommonDataKinds.Phone.TYPE_WORK_MOBILE]="work,cell";a[ContactsContract.CommonDataKinds.Phone.TYPE_FAX_HOME]="home,fax";a[ContactsContract.CommonDataKinds.Phone.TYPE_FAX_WORK]="work,fax";a[ContactsContract.CommonDataKinds.Phone.TYPE_PAGER]="pager";a[ContactsContract.CommonDataKinds.Phone.TYPE_MAIN]="voice";return a;}
     private static String[] emailName(){String[] a=new String[8];a[ContactsContract.CommonDataKinds.Email.TYPE_HOME]="home";a[ContactsContract.CommonDataKinds.Email.TYPE_WORK]="work";a[ContactsContract.CommonDataKinds.Email.TYPE_MOBILE]="mobile";return a;}
     private static String[] postalName(){String[] a=new String[8];a[1]="home";a[2]="work";return a;}
+    private static String[] websiteName(){String[] a=new String[8];a[ContactsContract.CommonDataKinds.Website.TYPE_HOMEPAGE]="homepage";a[ContactsContract.CommonDataKinds.Website.TYPE_BLOG]="blog";a[ContactsContract.CommonDataKinds.Website.TYPE_PROFILE]="profile";a[ContactsContract.CommonDataKinds.Website.TYPE_HOME]="home";a[ContactsContract.CommonDataKinds.Website.TYPE_WORK]="work";a[ContactsContract.CommonDataKinds.Website.TYPE_FTP]="ftp";a[ContactsContract.CommonDataKinds.Website.TYPE_OTHER]="other";return a;}
     private static String[] relationName(){String[] a=new String[15];a[1]="assistant";a[2]="brother";a[3]="child";a[4]="domestic-partner";a[5]="father";a[6]="friend";a[7]="manager";a[8]="mother";a[9]="parent";a[10]="partner";a[11]="referred-by";a[12]="sister";a[13]="spouse";return a;}
     private static VCardModel.Property struct(String n,List<String> c){StringBuilder b=new StringBuilder();for(int i=0;i<c.size();i++){if(i>0)b.append(';');if(c.get(i)!=null)b.append(c.get(i));}return new VCardModel.Property(null,n,Collections.<String,List<String>>emptyMap(),b.toString(),c,null);}
     private static void prop(List<VCardModel.Property> o,String n,String v){if(v!=null)o.add(new VCardModel.Property(null,n,Collections.<String,List<String>>emptyMap(),v,Collections.<String>emptyList(),null));}

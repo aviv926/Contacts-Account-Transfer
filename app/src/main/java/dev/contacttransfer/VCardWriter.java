@@ -33,6 +33,7 @@ public final class VCardWriter {
         boolean hadType = false;
         boolean hadPref = property.parameters.containsKey("PREF");
         for (Map.Entry<String, List<String>> entry : property.parameters.entrySet()) {
+            if (property.name.equals("PHOTO") && entry.getKey().equals("MEDIATYPE")) continue;
             if (entry.getKey().equals("TYPE")) hadType = true;
             if (version == VCardModel.Version.V3_0 && entry.getKey().equals("PREF")) continue;
             if (version == VCardModel.Version.V4_0 && property.name.equals("PHOTO")

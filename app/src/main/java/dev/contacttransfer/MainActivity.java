@@ -413,11 +413,18 @@ public class MainActivity extends Activity {
                 try {
                     List<VCardModel.DataRow> rows = readExportRows(ref.rawContactId);
                     byte[] photo = null;
+                    String photoMediaType = null;
                     if (options.includePhotos) {
-                        try { photo = readFullSizePhoto(ref.rawContactId); }
+                        try {
+                            ContactPhoto contactPhoto = readFullSizePhoto(ref.rawContactId);
+                            if (contactPhoto != null) {
+                                photo = contactPhoto.bytes;
+                                photoMediaType = contactPhoto.mediaType;
+                            }
+                        }
                         catch (Exception photoError) { photoErrors++; }
                     }
-                    cards.add(ContactVCardMapper.fromDataRows(rows, groups, photo));
+                    cards.add(ContactVCardMapper.fromDataRows(rows, groups, photo, photoMediaType));
                 } catch (Exception e) { failed++; if (firstError == null) firstError = errorMessage(e); }
             }
             int exportFailures = failed;
@@ -491,14 +498,23 @@ public class MainActivity extends Activity {
         return result;
     }
 
-    private byte[] readFullSizePhoto(long rawContactId) throws Exception {
+    private static final class ContactPhoto {
+        final byte[] bytes;
+        final String mediaType;
+        ContactPhoto(byte[] bytes, String mediaType) { this.bytes = bytes; this.mediaType = mediaType; }
+    }
+
+    private ContactPhoto readFullSizePhoto(long rawContactId) throws Exception {
         Uri photoUri = ContentUris.withAppendedId(ContactsContract.RawContacts.CONTENT_URI, rawContactId)
                 .buildUpon().appendPath(ContactsContract.RawContacts.DisplayPhoto.CONTENT_DIRECTORY).build();
+        String mediaType = null;
+        try { mediaType = getContentResolver().getType(photoUri); }
+        catch (RuntimeException ignored) { /* The mapper detects common image signatures when MIME lookup is unavailable. */ }
         try (AssetFileDescriptor descriptor = getContentResolver().openAssetFileDescriptor(photoUri, "r")) {
             if (descriptor == null) return null;
             try (InputStream input = descriptor.createInputStream()) {
                 byte[] bytes = readAll(input);
-                return bytes.length == 0 ? null : bytes;
+                return bytes.length == 0 ? null : new ContactPhoto(bytes, mediaType);
             }
         } catch (FileNotFoundException missingPhoto) { return null; }
     }
