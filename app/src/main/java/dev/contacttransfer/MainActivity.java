@@ -702,8 +702,8 @@ public class MainActivity extends Activity {
     private AccountKey localAccountKey() {
         String name = null, type = null;
         if (Build.VERSION.SDK_INT >= 30) {
-            name = ContactsContract.RawContacts.getLocalAccountName();
-            type = ContactsContract.RawContacts.getLocalAccountType();
+            name = ContactsContract.RawContacts.getLocalAccountName(this);
+            type = ContactsContract.RawContacts.getLocalAccountType(this);
         }
         return new AccountKey(name, type, null);
     }

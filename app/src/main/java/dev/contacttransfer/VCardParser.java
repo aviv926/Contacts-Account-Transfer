@@ -61,7 +61,7 @@ public final class VCardParser {
         List<String> result = new ArrayList<>();
         StringBuilder line = null;
         for (String part : physical) {
-            if (line != null && line.length() > 0 && line.charAt(line.length() - 1) == '=' && isQuotedPrintableLine(line)) {
+            if (line != null && line.length() > 0 && line.charAt(line.length() - 1) == '=' && isQuotedPrintableLine(line.toString())) {
                 line.setLength(line.length() - 1);
                 line.append(part);
             } else if ((part.startsWith(" ") || part.startsWith("\t")) && line != null) {
