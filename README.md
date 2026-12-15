@@ -34,3 +34,14 @@ With Android SDK 36, Java 17, and Gradle 8.13 installed, run `gradle assembleDeb
 
 GitHub Actions builds the debug APK on pushes, pull requests, and manual runs. Download the `contact-account-transfer-debug` artifact from the workflow run.
 
+### Release APK
+
+To enable signed releases, add these as **GitHub repository Actions secrets** in the repository's Settings:
+
+- `ANDROID_SIGNING_KEYSTORE_BASE64`: Base64-encoded keystore file. Encode it locally with `base64 -w 0 path/to/keystore.jks` (on macOS, use `base64 < path/to/keystore.jks | tr -d '\n'`) and paste the output as the secret. Keep the keystore out of the repository.
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+In Actions, run the Android build workflow manually. Leave the optional `release_tag` blank to build a signed APK artifact named `contact-account-transfer-release`. Enter a tag to publish that APK as a GitHub Release; the workflow creates the tag at the selected commit if it does not exist. You can also publish by pushing a tag, for example `git tag v1.2.0 && git push origin v1.2.0`; the workflow builds and publishes the signed APK for that tag.
+

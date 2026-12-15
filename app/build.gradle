@@ -2,6 +2,14 @@ plugins {
     id 'com.android.application'
 }
 
+def releaseSigningValues = [
+    storeFile: System.getenv('ANDROID_SIGNING_KEYSTORE_PATH'),
+    storePassword: System.getenv('ANDROID_KEYSTORE_PASSWORD'),
+    keyAlias: System.getenv('ANDROID_KEY_ALIAS'),
+    keyPassword: System.getenv('ANDROID_KEY_PASSWORD')
+]
+def hasReleaseSigningValues = releaseSigningValues.values().every { it }
+
 android {
     namespace 'dev.contacttransfer'
     compileSdk 36
@@ -17,6 +25,25 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+
+    if (hasReleaseSigningValues) {
+        signingConfigs {
+            release {
+                storeFile file(releaseSigningValues.storeFile)
+                storePassword releaseSigningValues.storePassword
+                keyAlias releaseSigningValues.keyAlias
+                keyPassword releaseSigningValues.keyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (hasReleaseSigningValues) {
+                signingConfig signingConfigs.release
+            }
+        }
     }
 }
 
