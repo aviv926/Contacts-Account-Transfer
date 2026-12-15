@@ -61,6 +61,9 @@ public final class VCardParser {
         List<String> result = new ArrayList<>();
         StringBuilder line = null;
         for (String part : physical) {
+            // Ignore blank separators before unfolding. A blank line between two
+            // folded chunks must not detach the continuation from its property.
+            if (part.trim().isEmpty()) continue;
             if (line != null && line.length() > 0 && line.charAt(line.length() - 1) == '=' && isQuotedPrintableLine(line.toString())) {
                 line.setLength(line.length() - 1);
                 line.append(part);

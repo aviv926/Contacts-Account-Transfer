@@ -29,19 +29,20 @@ public final class ContactVCardMapper {
         List<VCardModel.DataRow> rows = new ArrayList<>();
         List<String> unmatched = new ArrayList<>();
         Map<String, String> labels = groupedLabels(card);
+        Map<String, Object> structuredName = new LinkedHashMap<>();
         byte[] photo = null;
         for (VCardModel.Property p : card.properties) {
             String n = p.name;
             if (n.equals("PHOTO")) { if (p.binaryValue != null) photo = p.binaryValue.clone(); continue; }
-            if (n.equals("FN")) { add(rows, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, p.value); continue; }
+            if (n.equals("FN")) { put(structuredName, ContactsContract.CommonDataKinds.StructuredName.DISPLAY_NAME, p.value); continue; }
             if (n.equals("N")) {
                 List<String> c = p.components;
-                row(rows, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
-                        ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME, at(c,0),
-                        ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME, at(c,1),
-                        ContactsContract.CommonDataKinds.StructuredName.MIDDLE_NAME, at(c,2),
-                        ContactsContract.CommonDataKinds.StructuredName.PREFIX, at(c,3),
-                        ContactsContract.CommonDataKinds.StructuredName.SUFFIX, at(c,4)); continue;
+                put(structuredName, ContactsContract.CommonDataKinds.StructuredName.FAMILY_NAME, at(c,0));
+                put(structuredName, ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME, at(c,1));
+                put(structuredName, ContactsContract.CommonDataKinds.StructuredName.MIDDLE_NAME, at(c,2));
+                put(structuredName, ContactsContract.CommonDataKinds.StructuredName.PREFIX, at(c,3));
+                put(structuredName, ContactsContract.CommonDataKinds.StructuredName.SUFFIX, at(c,4));
+                continue;
             }
             if (n.equals("TEL")) { typed(rows,p, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE, ContactsContract.CommonDataKinds.Phone.NUMBER, phoneType(p), ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL, ContactsContract.CommonDataKinds.Phone.IS_PRIMARY, p.value, labels, phoneCustomLabel(p)); continue; }
             if (n.equals("EMAIL")) { typed(rows,p, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE, ContactsContract.CommonDataKinds.Email.ADDRESS, emailType(p), ContactsContract.CommonDataKinds.Email.TYPE, ContactsContract.CommonDataKinds.Email.LABEL, ContactsContract.CommonDataKinds.Email.IS_PRIMARY, p.value, labels, emailCustomLabel(p)); continue; }
@@ -67,6 +68,10 @@ public final class ContactVCardMapper {
                 List<String> categories = p.listValues.isEmpty() ? commaValues(p.value) : p.listValues;
                 for(String category: categories) { Long id=findGroup(destinationGroupIds,category); if(id==null) unmatched.add(category); else add(rows,ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE,ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID,id); }
             }
+        }
+        if (!structuredName.isEmpty()) {
+            rows.add(0, new VCardModel.DataRow(
+                    ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, structuredName));
         }
         return new ImportContact(rows,photo,unmatched);
     }
@@ -161,6 +166,5 @@ public final class ContactVCardMapper {
     private static void put(Map<String,Object> m,String k,Object v){if(v!=null)m.put(k,v);}
     private static void add(List<VCardModel.DataRow> r,String mime,String k,Object v){if(v!=null){Map<String,Object> m=new LinkedHashMap<>();m.put(k,v);r.add(new VCardModel.DataRow(mime,m));}}
     private static void add(List<VCardModel.DataRow> r,String mime,String k,Object v,String k2,Object v2){Map<String,Object> m=new LinkedHashMap<>();put(m,k,v);put(m,k2,v2);if(!m.isEmpty())r.add(new VCardModel.DataRow(mime,m));}
-    private static void row(List<VCardModel.DataRow> r,String mime,String k,Object v,String k2,Object v2,String k3,Object v3,String k4,Object v4,String k5,Object v5){Map<String,Object> m=new LinkedHashMap<>();put(m,k,v);put(m,k2,v2);put(m,k3,v3);put(m,k4,v4);put(m,k5,v5);if(!m.isEmpty())r.add(new VCardModel.DataRow(mime,m));}
     private static boolean eq(String a,String b){return b.equals(a);} private static boolean any(String...x){for(String s:x)if(s!=null&&!s.isEmpty())return true;return false;} private static String n(String s){return s==null?"":s;} private static int number(Object x){return x instanceof Number?((Number)x).intValue():0;}
 }
